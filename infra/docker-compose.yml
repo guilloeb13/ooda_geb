@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  # Servicio Ollama para IA local
+  ollama:
+    image: ollama/ollama:latest
+    container_name: aero-ooda-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - ooda-network
+    restart: unless-stopped
+
+  # Servicio principal AERO-OODA-IA
+  ooda-api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    container_name: aero-ooda-api
+    ports:
+      - "8000:8000"
+    environment:
+      - OLLAMA_URL=http://ollama:11434
+      - DATABASE_URL=sqlite:////app/data/ooda_system.db
+    volumes:
+      - ooda_data:/app/data
+      - ooda_logs:/app/logs
+    depends_on:
+      - ollama
+    networks:
+      - ooda-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  ollama_data:
+    driver: local
+  ooda_data:
+    driver: local
+  ooda_logs:
+    driver: local
+
+networks:
+  ooda-network:
+    driver: bridge
